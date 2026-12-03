@@ -1,100 +1,58 @@
 # Subscription Billing Platform
 
-> Case study: a premium subscription platform with recurring billing, tiered content gating across text/audio/video, community features, and a full admin analytics dashboard.
-> Built for **Nairametrics — Nigeria's largest business newsroom**.
-> **Code is proprietary; this repo documents the build** — architecture, decisions, and outcomes.
+> Case study: a premium subscription platform with recurring billing, gated content across text, audio and video, community features, and an admin dashboard the commercial team runs the business from.
+> Built for **Nairametrics**: Nigeria's largest business newsroom.
+> **Code is proprietary; this repo documents the build**: architecture, decisions and outcomes.
 
 ---
 
-## Context
+## The business
 
-| | |
-|---|---|
-| **Client** | Nairametrics (FTM — Follow The Money, premium stock-recommendation newsletter) |
-| **Role** | Full-stack lead — platform architecture, payment integration, API design |
-| **Timeline** | Oct 2024 — present (ongoing platform) |
-| **Engagement** | Lead Product Engineer, Nairametrics |
+Nairametrics is a business newsroom in Nigeria, publishing financial news, market analysis and investment commentary to a very large free readership. Its premium product is a paid newsletter of stock recommendations and investment analysis, for readers who want the calls, not just the headlines.
 
-## Problem
+## What was broken or missing
 
-Nairametrics wanted to move its financial newsletter from free content to a gated, paid model. The platform had to handle the full subscription lifecycle — not one-off payments — and gate content consistently across text, audio, and video, while giving the newsroom's commercial team a dashboard they could actually run the business from: subscribers, revenue, churn, and payment failures.
+The newsroom had a large free audience and nothing paid on top of it. Turning a free readership into a paying one is not a checkout button. It means running a subscription business: taking recurring payments, deciding on every article, podcast and video who has paid and who has not, and giving the commercial team a way to see subscribers, revenue and churn without asking an engineer. Without a system built for that, premium access, renewals, failed payments and the numbers behind them would all be run by hand, and the paid product could not exist at all. The job was to build that system from nothing.
 
-## Architecture
+## What was built
+
+I built the platform end to end.
+
+- **The reader product.** Premium stock recommendations published as text, audio and video, with access decided by whether the reader's subscription is active. Free teasers stay public, so search traffic is kept.
+- **Recurring billing through Paystack.** Subscribers are charged on a schedule, not once, and each payment is tied back to the right account. Payment notices are handled so a repeated or delayed one cannot charge a reader twice or corrupt their subscription state.
+- **Community.** Threaded comments with moderation and spam control, and reader profiles showing subscription status and saved content.
+- **The business dashboard.** Subscribers, revenue, churn and payment failures in one place, updated as payments land, so the commercial team runs the business instead of reading reports.
+- **A documented API.** The product and its data sit behind a written contract, not tribal knowledge.
 
 ```
-┌─────────────────────────┐        ┌─────────────────────────┐
-│  Next.js 15 (App Router)│  REST  │  Laravel 10 (PHP 8.2+)  │
-│  TypeScript, Tailwind 4 │ ◀────▶ │  PostgreSQL/MySQL, Redis│
-│  Content + community UI │  JWT   │  Paystack webhooks      │
-└─────────────────────────┘        └───────────┬─────────────┘
-                                               │
-                                     ┌─────────▼─────────┐
-                                     │  Admin dashboard  │
-                                     │  MRR, churn, KPIs │
-                                     └───────────────────┘
+Reader
+  │
+  ▼
+Front end: articles, audio, video, community
+  │  (sign-in)
+  ▼
+Platform and API: subscriptions, entitlements, content
+  │
+  ├──────────────┬───────────────┐
+  ▼              ▼               ▼
+Paystack      Subscription     Admin dashboard
+recurring     state and data   (subscribers, revenue,
+billing                         churn, failures)
 ```
 
-### Stack
+## What changed
 
-| Layer | Technology |
-|---|---|
-| Frontend | Next.js 15 (App Router), TypeScript 5.7, Tailwind CSS 4, Redux Toolkit, React Hook Form |
-| Content | SunEditor/Draft.js rich text, audio/video playback, Recharts for stock-pick data visualization |
-| Backend | Laravel 10, PHP 8.2+, PostgreSQL/MySQL, Redis caching |
-| Auth | JWT access + refresh tokens, CSRF protection |
-| Payments | Paystack (recurring subscriptions, webhooks) |
-| Exports | Laravel Excel (subscribers, financial data), FPDF/FPDI (reports, invoices) |
+Where there was free content and no paid product, there is now a working subscription business. The newsroom can publish premium analysis, know on every request who has paid, take recurring payments without touching a terminal, and read subscribers, revenue, churn and payment failures from one dashboard.
 
-### Subscription billing (Paystack)
+What I can show is the mechanics, not a benchmark: billing, gating and the dashboard are one system, and the paid product runs on it.
 
-The core of the platform is the billing lifecycle: recurring subscriptions rather than one-off payments, with idempotent webhook handling, edge-case coverage, and retry logic so a missed or duplicated webhook never corrupts subscription state. The admin dashboard exposes revenue tracking, churn metrics, and the subscriber lifecycle.
+## What it proves
 
-### Content gating
-
-Tiered access boundaries apply uniformly across media types — text articles, audio podcasts, and video. Public teasers and structured data preserve SEO visibility for a newsroom whose traffic is the top of the commercial funnel. The editorial workflow supports rich-text publishing (SunEditor/Draft.js), media uploads, and scheduled publishing from the admin dashboard — the commercial team runs the content operation without engineering involvement.
-
-### Community
-
-Threaded comments with a moderation workflow and spam detection (automated plus manual review queues), user profiles with subscription status, comment history, and saved content.
-
-### Admin dashboard
-
-User management (roles, subscription status, support actions), content management (publishing, media uploads, scheduling), payment analytics (MRR, churn, LTV, payment failure tracking), and a real-time KPI view.
-
-### API
-
-RESTful API with standardized error responses across 40+ endpoints and **1,617 lines of maintained API documentation** — kept current as endpoints evolve.
-
-### Operations & roadmap (as of this writing)
-
-An honest snapshot of where the platform's engineering stands: a marketing/transactional email migration (Mailchimp) is queued, test-coverage targets (Jest/React Testing Library on the frontend, PHPUnit on the backend) are scheduled work, and the Paystack webhook handling gets recurring edge-case reviews as real payment traffic surfaces new scenarios.
-
-## Key Technical Decisions
-
-| Decision | Rationale | Trade-off |
-|---|---|---|
-| Paystack over Stripe | Nigerian market: local card support, NGN settlement, lower fees | International expansion will need Stripe added alongside |
-| JWT (access + refresh) over session auth | Stateless API, mobile-ready, microservice-compatible | Token refresh and revocation complexity |
-| Laravel for the backend | Team expertise, mature ecosystem, rapid delivery for a business-critical billing system | Heavier than Node.js would be for any future real-time features |
-| Redis caching layer | Newsroom traffic spikes (market-moving days) hit the same hot content repeatedly | Another infrastructure component to operate |
-| Uniform gating across media types | One authorization model, enforced server-side, regardless of how content renders | Media-specific edge cases (e.g., streaming range requests) need explicit handling |
-
-## Outcomes
-
-- **Client-reported**: the platform runs the full paid-content operation, with billing, gating, community and commercial analytics in one system.
-- 1,617 lines of API documentation and standardized error responses mean new contributors onboard against a written contract, not tribal knowledge.
-
-## What I'd Do Differently
-
-- **Test coverage earlier.** Frontend (Jest/RTL) and backend (PHPUnit) coverage targets were set late; regressions in billing flows are the most expensive kind to catch in production.
-- **Email service from day one.** The marketing/transactional email migration was deferred and became recurring technical debt — billing events deserve first-class email infrastructure immediately.
-- **Subscription pause/resume.** Users asked for a pause option after launch; designing lifecycle states beyond active/cancelled up front would have made this a config change instead of a feature.
+I can take a publisher's free audience and stand up the whole paid subscription business on top of it, meaning recurring billing, gated premium content across text, audio and video, and the dashboard to run it, as one working system.
 
 ## Evidence
 
-- **Live platform:** available on request.
-- **API documentation:** available on request.
-- **Screenshots:** available on request.
+Nairametrics is a public, named client. The live product is paid and login-gated, so there is no public dashboard or repository to link here. Screenshots and a walkthrough of the billing flow and the admin dashboard are available on request.
 
 ---
 
