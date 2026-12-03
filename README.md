@@ -46,6 +46,8 @@ Where there was free content and no paid product, there is now a working subscri
 
 What I can show is the mechanics, not a benchmark: billing, gating and the dashboard are one system, and the paid product runs on it.
 
+**What is not yet true.** Pause and resume were not in the first release and were asked for after launch, so the lifecycle was designed with two states, active and cancelled, and a third had to arrive later against live subscriptions. Test coverage on the billing flows was also set after they were carrying money, which is the expensive place to set it.
+
 ## What it proves
 
 I can take a publisher's free audience and stand up the whole paid subscription business on top of it, meaning recurring billing, gated premium content across text, audio and video, and the dashboard to run it, as one working system.
